@@ -80,7 +80,7 @@ apiClient.interceptors.response.use(
         processQueue(refreshError as Error);
         clearTokens();
         if (typeof window !== "undefined") {
-          window.location.href = "/login";
+          window.location.href = window.location.pathname.startsWith("/v2") ? "/v2/login" : "/login";
         }
         return Promise.reject(refreshError);
       } finally {

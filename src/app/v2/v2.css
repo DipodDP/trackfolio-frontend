@@ -1,0 +1,29 @@
+/* The look of the new version. Everything is under `.v2` on <html>, so the current version keeps its own. */
+.v2 {
+  --c-channel: #257de0;
+  --good: #2e7d32; --bad: #c62828; --warn: #8a5a00;
+  --wire: #6b5a34; --moon: #dfe3ec; --moon-2: #cbd2e0;
+}
+.v2.dark {
+  --c-channel: #338ced;
+  --good: #7bd07f; --bad: #ff8a80; --warn: #ffca4d;
+  --wire: #f2e3c2; --moon: #3a4466; --moon-2: #4d5882;
+}
+.v2 body { font-family: var(--font-v2-text), system-ui, sans-serif; }
+
+/* Bebas Neue has no Cyrillic, so big Russian headings use Oswald */
+.v2 :is(h1, h2, h3) { font-family: var(--font-v2-text), system-ui, sans-serif; font-weight: 700; letter-spacing: -0.01em; text-wrap: balance; }
+.v2 :is(h1, .ask, .caps) { font-family: var(--font-v2-title), "Arial Narrow", sans-serif; font-weight: 600; letter-spacing: 0; }
+.v2 .caps { text-transform: uppercase; }
+.v2 .ask { font-size: 2.125rem; line-height: 1.18; text-wrap: balance; }
+.v2 h1:focus-visible { outline: none !important; box-shadow: none !important; } /* focused only so that a screen reader says the question */
+.v2 .blink { animation: v2-blink 1.6s ease-in-out infinite; }
+@keyframes v2-blink { 50% { opacity: .35; } }
+.v2 .num { font-variant-numeric: tabular-nums; }
+.v2 .btn-primary { color: #fff; }
+.v2 :is(.btn-primary, .btn-outline) { letter-spacing: 0; text-transform: none; min-height: 44px; }
+.v2 details > summary { list-style: none; cursor: pointer; }
+.v2 details > summary::-webkit-details-marker { display: none; }
+.v2 details[open] > summary .turn { transform: rotate(180deg); }
+.v2 [role="dialog"][data-state] { max-height: 92dvh; overflow-y: auto; width: calc(100% - 1rem); }
+@media (prefers-reduced-motion: reduce) { .v2 :is(*, ::before, ::after) { animation-duration: 1ms !important; transition-duration: 1ms !important; } }
