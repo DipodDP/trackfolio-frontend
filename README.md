@@ -121,6 +121,7 @@ src/
 │       ├── api-clients/          # Broker API connections
 │       ├── accounts/             # Account selection
 │       └── risk-profile/         # Portfolio structure config
+│   └── v2/                       # The new version, see below
 │
 ├── components/                   # Shared components
 │   ├── ui/                       # Base UI (Button, Card, Badge, Dialog, Table, etc.)
@@ -190,6 +191,16 @@ pnpm test:e2e
 | `pnpm test:e2e:debug` | Debug mode with inspector |
 
 See [tests/e2e/README.md](./tests/e2e/README.md) for the full E2E testing guide.
+
+## New Version (`/v2`)
+
+The next version of the app lives next to the current one: the same site and the same login under `/v2`, in Russian. The pages above are not changed by it.
+
+- Screens are in `src/app/v2/`, everything they share is in `src/v2/`. Its styles apply under the class `v2` on `<html>` only, which the layout sets while a screen of the new version is open.
+- It reads one answer of the backend, `GET /api/v2/api-clients/{id}/overview`, and recounts everything after each change. The base URL is `NEXT_PUBLIC_API_BASE_URL` with `/v1` replaced by `/v2`.
+- Trades are shown one by one, each with its reason and the account it goes to. An order without an answer is repeated under the same idempotency key.
+- Orders are placed on sandbox accounts only; for a real account the backend answers `trading: "off"`.
+- The broker connection and accounts chosen in `/v2` are kept apart from those of the current version (`trackfolio-v2` in localStorage), and a sandbox is the default.
 
 ## Architecture
 
