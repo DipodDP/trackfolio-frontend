@@ -35,7 +35,7 @@ const SKIPPED: Record<SkipCode, string> = {
 };
 
 const UNREAD: Record<ChannelProblem, string> = {
-  no_start: "Сначала загрузи файл с идеями канала", login: "Канал не читается: бот не принял логин", chat: "Канал не читается: бот его не видит",
+  login: "Канал не читается: бот не принял логин", chat: "Канал не читается: бот его не видит",
   telegram: "Telegram не ответил, повторю через полчаса", model: "Новые сообщения не разобраны, повторю через полчаса",
 };
 /** Why new ideas may be missing, or nothing. The server checks every half an hour, three misses in a row mean that it has stopped. */
@@ -44,6 +44,10 @@ export function unread(check: ChannelCheck | null | undefined, now = new Date())
   if (+now - +new Date(check.checked_at) > 100 * 60_000) return `Канал не проверялся с ${day(check.checked_at)}, ${time(check.checked_at)}`;
   return check.problem ? UNREAD[check.problem] : "";
 }
+
+/** What to show in place of the ideas: the first reading takes the whole history, and they appear after it. */
+export const reading = (check: ChannelCheck | null | undefined) =>
+  check?.history_read_to ? `Читаю историю канала: дошёл до ${day(check.history_read_to, true)}` : "Идеи канала ещё не прочитаны";
 
 const isAll = (t: Pick<Trade, "weight_after">) => t.weight_after <= 0.0005;
 export const verb = (t: Pick<Trade, "side" | "weight_now" | "weight_after">) => (t.side === "buy" ? (t.weight_now > 0 ? "Докупить" : "Купить") : isAll(t) ? "Продать" : "Сократить");
