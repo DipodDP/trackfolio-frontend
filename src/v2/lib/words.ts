@@ -1,4 +1,4 @@
-import type { Account, Answered, Kind, Overview, Position, SkipCode, Trade } from "./api";
+import type { Account, Answered, ChannelCheck, ChannelProblem, Kind, Overview, Position, SkipCode, Trade } from "./api";
 
 const rub0 = new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 0 });
 const minus = (s: string) => s.replace("-", "−");
@@ -33,6 +33,17 @@ export const BASE_SHARE = 0.05;
 const SKIPPED: Record<SkipCode, string> = {
   LOW_UPSIDE: "до цели канала меньше 20%", QUALIFIED_ONLY: "только для квалифицированных", NOT_TRADED: "не торгуется через приложение", NO_PRICE: "нет цены",
 };
+
+const UNREAD: Record<ChannelProblem, string> = {
+  no_start: "Сначала загрузи файл с идеями канала", login: "Канал не читается: бот не принял логин", chat: "Канал не читается: бот его не видит",
+  telegram: "Telegram не ответил, повторю через полчаса", model: "Новые сообщения не разобраны, повторю через полчаса",
+};
+/** Why new ideas may be missing, or nothing. The server checks every half an hour, three misses in a row mean that it has stopped. */
+export function unread(check: ChannelCheck | null | undefined, now = new Date()): string {
+  if (!check) return "";
+  if (+now - +new Date(check.checked_at) > 100 * 60_000) return `Канал не проверялся с ${day(check.checked_at)}, ${time(check.checked_at)}`;
+  return check.problem ? UNREAD[check.problem] : "";
+}
 
 const isAll = (t: Pick<Trade, "weight_after">) => t.weight_after <= 0.0005;
 export const verb = (t: Pick<Trade, "side" | "weight_now" | "weight_after">) => (t.side === "buy" ? (t.weight_now > 0 ? "Докупить" : "Купить") : isAll(t) ? "Продать" : "Сократить");
