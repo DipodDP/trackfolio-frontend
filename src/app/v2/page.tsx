@@ -9,7 +9,7 @@ import { Sputnik } from "@/v2/components/Sputnik";
 import type { Overview } from "@/v2/lib/api";
 import { useApp } from "@/v2/lib/app";
 import { useRemembered } from "@/v2/lib/store";
-import { postponed, pct, reason, rub, trades, verb, when } from "@/v2/lib/words";
+import { postponed, pct, reason, rub, trades, unread, verb, when } from "@/v2/lib/words";
 
 /** Mission Control: the assistant on top, the middle as in the current version. */
 export default function MissionControl() {
@@ -29,6 +29,12 @@ export default function MissionControl() {
   );
 }
 
+/** Without it a channel that is not read looks like a channel without news. */
+function Unread({ data }: { data: Overview }) {
+  const why = unread(data.channel_check);
+  return why ? <p className="num mt-1 text-sm text-text-secondary">{why}</p> : null;
+}
+
 /** The point of the whole app on one card: what to do, why, what it changes, one button. */
 function Mission({ data }: { data: Overview }) {
   const set = useRemembered((s) => s.set), { plan, total } = data, later = postponed(data.answered);
@@ -43,6 +49,7 @@ function Mission({ data }: { data: Overview }) {
           {lacking(data) && <p className="num text-sm text-text-secondary">{lacking(data)}</p>}
           <Skipped />
           <Unnamed data={data} />
+          {!nothing && <Unread data={data} />}
         </div>
       </Card>
     );
@@ -56,6 +63,7 @@ function Mission({ data }: { data: Overview }) {
       <Trades data={data} />
       <Skipped className="mt-1" />
       <Unnamed data={data} />
+      <Unread data={data} />
       <div className="sticky bottom-[calc(3.5rem+env(safe-area-inset-bottom))] -mx-4 -mb-4 flex flex-col gap-2 rounded-b-xl bg-card px-4 py-3 md:static md:m-0 md:mt-4 md:flex-row md:items-center md:justify-between md:p-0">
         <p className="num text-[15px]"><span className="text-text-secondary">Потеря в кризис</span> {rub(-plan.crisis.now * total)} → <b>{rub(-plan.crisis.after * total)}</b></p>
         <Link href="/v2/trades" onClick={() => set({ pick: null })} className="btn-primary shrink-0 !text-base">Перейти к сделкам</Link>

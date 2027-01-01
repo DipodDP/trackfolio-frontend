@@ -1,5 +1,5 @@
 import type { Account, Overview, Trade } from "../api";
-import { fate, firstAccount, onAccount, opening, question, reason, rub, share, verb } from "../words";
+import { fate, firstAccount, onAccount, opening, question, reason, rub, share, unread, verb } from "../words";
 
 const trade = (extra: Partial<Trade> = {}): Trade => ({
   figi: "F", ticker: "T", name: "Почта", kind: "shares", side: "buy", lots: 10, lot: 10, quantity: 100, price: 50, amount: 5000,
@@ -16,6 +16,21 @@ describe("numbers", () => {
     expect(rub(-0.3)).toBe("0\u00a0₽");
     expect(rub(12, true)).toBe("+12\u00a0₽");
     expect([share(0.05), share(0.053)]).toEqual(["5%", "5,3%"]);
+  });
+});
+
+describe("the channel", () => {
+  const now = new Date(2026, 5, 1, 12, 0), at = (hours: number) => new Date(2026, 5, 1, hours, 0).toISOString();
+
+  it("is mentioned only when it is not read", () => {
+    expect(unread(undefined, now)).toBe(""); // a server without this answer
+    expect(unread(null, now)).toBe("");
+    expect(unread({ checked_at: at(11), problem: null }, now)).toBe("");
+    expect(unread({ checked_at: at(11), problem: "chat" }, now)).toBe("Канал не читается: бот его не видит");
+  });
+
+  it("does not stay silent when the checks have stopped", () => {
+    expect(unread({ checked_at: at(8), problem: null }, now)).toBe("Канал не проверялся с 1 июня, 08:00");
   });
 });
 
