@@ -9,7 +9,7 @@ import { Sputnik } from "@/v2/components/Sputnik";
 import type { Overview } from "@/v2/lib/api";
 import { useApp } from "@/v2/lib/app";
 import { useRemembered } from "@/v2/lib/store";
-import { postponed, pct, reason, rub, trades, unread, verb, when } from "@/v2/lib/words";
+import { postponed, pct, reading, reason, rub, trades, unread, verb, when } from "@/v2/lib/words";
 
 /** Mission Control: the assistant on top, the middle as in the current version. */
 export default function MissionControl() {
@@ -45,11 +45,11 @@ function Mission({ data }: { data: Overview }) {
         <Sputnik mood="rest" className="h-20 w-20" />
         <div>
           <h2 className="text-xl">{nothing ? "Пока без рекомендаций" : later.length ? "На сегодня всё" : "Всё в порядке"}</h2>
-          <p className="num text-text-secondary">{nothing ? <>Загрузи идеи канала в <Link href="/v2/settings" className="font-bold text-coral hover:underline">настройках</Link> или задай цель бумаге</> : later.length ? `Отложенное предложу ${when(later[0].until!)}` : "Сделок нет"}</p>
+          <p className="num text-text-secondary">{nothing ? `${reading(data.channel_check)}. Цель бумаге можно задать и сейчас` : later.length ? `Отложенное предложу ${when(later[0].until!)}` : "Сделок нет"}</p>
           {lacking(data) && <p className="num text-sm text-text-secondary">{lacking(data)}</p>}
           <Skipped />
           <Unnamed data={data} />
-          {!nothing && <Unread data={data} />}
+          <Unread data={data} />
         </div>
       </Card>
     );

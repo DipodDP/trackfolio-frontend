@@ -13,7 +13,7 @@ import { clientName } from "@/v2/components/Shell";
 import { trouble, v1 } from "@/v2/lib/api";
 import { useApp, useChange, useClients } from "@/v2/lib/app";
 import { useRemembered } from "@/v2/lib/store";
-import { day, papers, rub, time, unread, when } from "@/v2/lib/words";
+import { day, papers, reading, rub, unread, when } from "@/v2/lib/words";
 
 /** What the app works with: the broker, the accounts, the channel. Everything else is set where it is shown. */
 export default function SettingsPage() {
@@ -113,26 +113,14 @@ function Accounts({ client }: { client: ApiClient }) {
   );
 }
 
-/** The first ideas come as a file, the new ones the server reads from the channel itself. */
+/** The server reads the channel itself, here one can see that it does. */
 function Channel() {
-  const { data } = useApp(), [problem, setProblem] = useState("");
-  const send = useChange((body: unknown) => apiClient.put("/recommendations/model-portfolio", body));
-  const load = async (file?: File) => {
-    if (!file) return;
-    setProblem("");
-    send.reset();
-    try { send.mutate(JSON.parse(await file.text())); } catch { setProblem("Это не файл с идеями канала"); }
-  };
+  const { data } = useApp();
   const channel = data?.channel, check = data?.channel_check, open = channel?.papers.filter((p) => p.status === "open").length ?? 0;
   return (
     <Panel title="Канал">
-      <p className="num" role="status">{send.isPending ? "Загружаю…" : channel ? `${papers(open)} в портфеле канала. ${check && !unread(check) ? `Проверено ${when(check.checked_at)}` : `Загружено ${day(channel.updated_at, true)} в ${time(channel.updated_at)}`}` : "Идеи ещё не загружены"}</p>
+      <p className="num" role="status">{channel ? `${papers(open)} в портфеле канала. ${check && !unread(check) ? `Проверено ${when(check.checked_at)}` : `Обновлено ${when(channel.updated_at)}`}` : reading(check)}</p>
       {unread(check) && <p className="num mt-1 text-text-secondary">{unread(check)}</p>}
-      <label className="btn-outline mt-3 inline-flex cursor-pointer !px-4 focus-within:ring-2 focus-within:ring-coral">
-        {channel ? "Обновить из файла" : "Загрузить файл"}
-        <input type="file" accept="application/json,.json" disabled={send.isPending} onChange={(e) => { load(e.target.files?.[0]); e.target.value = ""; }} className="sr-only" />
-      </label>
-      <Alert>{problem || (send.error && trouble(send.error, { 422: "Это не файл с идеями канала" }))}</Alert>
     </Panel>
   );
 }

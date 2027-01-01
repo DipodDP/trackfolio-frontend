@@ -1,5 +1,5 @@
 import type { Account, Overview, Trade } from "../api";
-import { fate, firstAccount, onAccount, opening, question, reason, rub, share, unread, verb } from "../words";
+import { fate, firstAccount, onAccount, opening, question, reading, reason, rub, share, unread, verb } from "../words";
 
 const trade = (extra: Partial<Trade> = {}): Trade => ({
   figi: "F", ticker: "T", name: "Почта", kind: "shares", side: "buy", lots: 10, lot: 10, quantity: 100, price: 50, amount: 5000,
@@ -27,6 +27,11 @@ describe("the channel", () => {
     expect(unread(null, now)).toBe("");
     expect(unread({ checked_at: at(11), problem: null }, now)).toBe("");
     expect(unread({ checked_at: at(11), problem: "chat" }, now)).toBe("Канал не читается: бот его не видит");
+  });
+
+  it("says how far the first reading has got", () => {
+    expect(reading(null)).toBe("Идеи канала ещё не прочитаны");
+    expect(reading({ checked_at: at(11), problem: null, history_read_to: "2025-03-05T10:00:00Z" })).toBe("Читаю историю канала: дошёл до 5 марта 2025");
   });
 
   it("does not stay silent when the checks have stopped", () => {

@@ -27,9 +27,9 @@ export interface RiskPart {
   components: Partial<Record<"shares" | "etf" | "corp_bonds" | "gov_bonds", string>>; component_proportions: Partial<Record<"shares" | "etf" | "corp_bonds" | "gov_bonds", string>>;
 }
 export interface Structure { current_low_risk: RiskPart; current_high_risk: RiskPart; plan_low_risk: RiskPart | null; plan_high_risk: RiskPart | null }
-export type ChannelProblem = "no_start" | "login" | "chat" | "telegram" | "model";
+export type ChannelProblem = "login" | "chat" | "telegram" | "model";
 /** How the server's last reading of the channel went. */
-export interface ChannelCheck { checked_at: string; problem: ChannelProblem | null }
+export interface ChannelCheck { checked_at: string; problem: ChannelProblem | null; history_read_to?: string | null }
 export interface Overview {
   trading: "sandbox" | "off"; accounts: Account[]; total: number; cash: number; positions: Position[]; structure: Structure;
   plan: {
