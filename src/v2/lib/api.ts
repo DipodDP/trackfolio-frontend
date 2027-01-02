@@ -17,8 +17,12 @@ export interface Position {
   profit: number; profit_share: number; unrealized: number; realized: number;
   target: number | null; goal: number; stop: number; target_progress: number; target_price: number | null; own: OwnTarget[];
 }
+/** A message of the channel that changed what to do with a paper; `weight` is its share after it, 0 when the idea was closed. */
+export interface PaperPost { id: number; date: string; about: string; weight: number | null; text: string; link: string | null }
 export interface ChannelPaper {
   figi: string | null; ticker: string | null; name: string; status: "open" | "closed"; weight: number | null; target_price: number | null; comment: string; message_id: number;
+  /** Latest first. Older servers leave them out. */
+  posts?: PaperPost[];
 }
 export interface Answered { figi: string; ticker: string; name: string; answer: "later" | "declined"; until: string | null; answered_at: string }
 /** The backend sends the numbers of the risk parts as strings. */

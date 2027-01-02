@@ -2,13 +2,14 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
-import { type Overview, type Prices, type Trade, trouble, v2 } from "@/v2/lib/api";
+import { type Overview, type PaperPost, type Prices, type Trade, trouble, v2 } from "@/v2/lib/api";
 import { useQuery } from "@tanstack/react-query";
 import { useApp, useChange } from "@/v2/lib/app";
 import { useRemembered } from "@/v2/lib/store";
-import { accountName, day, deals, firstAccount, isBond, onAccount, opening, pct, postponed, price, question, reason, rub, trades, when } from "@/v2/lib/words";
-import { Alert, Icon } from "./bits";
+import { accountName, day, deals, firstAccount, isBond, onAccount, opening, pct, postponed, price, question, reason, rub, share, trades, when } from "@/v2/lib/words";
+import { Alert, Change, Icon } from "./bits";
 import { EditTargetsDialog } from "./EditTargetsDialog";
+import { Posts } from "./Posts";
 import { Sheet } from "./Sheet";
 import { OnMoon, Say } from "./Sputnik";
 import { TrendChart } from "./TrendChart";
@@ -45,7 +46,7 @@ function Order({ data, a, passed, count, just, onAnswer }: { data: Overview; a: 
     // Without an answer the order may have been placed, and the same key keeps it single. A refused one is over
     onError: (e) => { const status = (e as { response?: { status?: number } }).response?.status; if (status && status < 500 && status !== 424) setKey(crypto.randomUUID()); },
   });
-  const why = reason(a, data);
+  const why = reason(a, data), posts = data.channel?.papers.find((p) => p.figi === a.figi)?.posts, held = data.positions.find((p) => p.figi === a.figi)?.quantity ?? 0;
   return (
     <Screen trouble={problem} buttons={<>
       <Yes busy={busy} disabled={off || !lots} onClick={yes}>{off ? "Реальные заявки выключены" : !lots ? (a.side === "buy" ? "Не хватает денег на счёте" : "На этом счёте бумаги нет") : `Да, ${a.side === "sell" ? "продавай" : a.weight_now > 0 ? "докупай" : "покупай"}`}</Yes>
@@ -63,7 +64,7 @@ function Order({ data, a, passed, count, just, onAnswer }: { data: Overview; a: 
       )}
       {just && <div role="status" className="num rounded-xl border border-border bg-card px-4 text-[15px]"><Made m={just} /></div>}
       <Skipped className="!-mb-1 !mt-1" />
-      <Say mood={a.cause === "channel" ? "news" : "calm"}><span className="line-clamp-4">{why.text}</span><span className="num mt-0.5 block text-sm text-text-secondary">{why.note}</span></Say>
+      <Say mood={a.cause === "channel" ? "news" : "calm"} more={posts?.length ? "Что писал канал" : "Подробнее"} onClick={() => setSheet("why")}><span className="line-clamp-4">{why.text}</span><span className="num mt-0.5 block text-sm text-text-secondary">{why.note}</span></Say>
       <Ask>{question(a, amount || a.amount)}</Ask>
       <fieldset>
         <legend className="mb-1.5 text-sm text-text-secondary">{a.side === "buy" ? "На какой счёт" : "С какого счёта"}</legend>
@@ -90,7 +91,7 @@ function Order({ data, a, passed, count, just, onAnswer }: { data: Overview; a: 
         ].map(([k, v]) => <div key={k} className="flex justify-between gap-3 py-2.5"><dt className="text-text-secondary">{k}</dt><dd className="text-right font-bold">{v}</dd></div>)}
       </dl>
       <button type="button" onClick={() => setSheet("share")} className="inline-flex min-h-11 items-center gap-1.5 text-sm font-bold text-coral hover:underline"><Icon name="tune" className="!text-lg" />Другая доля</button>
-      {sheet === "why" && <Why a={a} about={`${why.text}\n${why.note}`} onClose={() => setSheet(null)} />}
+      {sheet === "why" && <Why a={a} about={`${why.text}\n${why.note}`} after={held + (a.side === "buy" ? 1 : -1) * a.quantity} posts={posts} onClose={() => setSheet(null)} />}
       {sheet === "share" && <EditTargetsDialog paper={a} onClose={() => setSheet(null)} />}
       {sheet === "later" && <Later count={plan.trades.length} busy={busy} onClose={() => setSheet(null)} onAt={(until) => answer.mutate({ answer: "later", until, trades: plan.trades.map((t) => ({ figi: t.figi, message_id: t.message_id })) }, { onSuccess: () => setSheet(null) })} />}
     </Screen>
@@ -185,10 +186,12 @@ export function usePrices(figi: string) {
   return useQuery({ queryKey: ["prices", client?.id, figi], enabled: !!client, staleTime: 3_600_000, retry: false, queryFn: () => v2<Prices>(client!.id, "GET", `/instruments/${figi}/prices`) });
 }
 
-function Why({ a, about, onClose }: { a: Trade; about: string; onClose: () => void }) {
+function Why({ a, about, after, posts, onClose }: { a: Trade; about: string; after: number; posts?: PaperPost[]; onClose: () => void }) {
   const { data: year } = usePrices(a.figi); // the answer does not depend on the chart
   return (
-    <Sheet title="Почему?" about={about} onClose={onClose}>
+    <Sheet title={a.name} about={about} onClose={onClose}>
+      <div className="-my-3"><Change title="После сделки" to={`${share(a.weight_after)} · ${after.toLocaleString("ru-RU")} шт.`} /></div>
+      <Posts posts={posts} />
       {!!year?.dates.length && (
         <div>
           <p className="mb-1 text-sm font-bold text-text-secondary">{a.name} за год, сейчас {price(a.price)}{a.target_price && `, цель канала ${price(a.target_price)}`}</p>
