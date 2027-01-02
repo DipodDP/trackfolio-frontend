@@ -1,5 +1,5 @@
 import type { Account, Overview, Trade } from "../api";
-import { fate, firstAccount, onAccount, opening, question, reading, reason, rub, share, unread, verb } from "../words";
+import { barred, debt, fate, firstAccount, onAccount, opening, profits, question, reading, reason, rub, share, unread, verb } from "../words";
 
 const trade = (extra: Partial<Trade> = {}): Trade => ({
   figi: "F", ticker: "T", name: "Почта", kind: "shares", side: "buy", lots: 10, lot: 10, quantity: 100, price: 50, amount: 5000,
@@ -87,6 +87,29 @@ describe("a paper without a trade", () => {
     expect(fate("F", 0.05, overview({}, { wanted: { F: 5000 } }))).toEqual({ title: "Нет денег", note: "нужно 5\u00a0000\u00a0₽" });
     expect(fate("F", 0.05, overview({}, { skipped: [{ figi: "F", code: "LOW_UPSIDE" }] })).note).toBe("до цели канала меньше 20%");
     expect(fate("F", 0.05, overview({ answered: [{ figi: "F", answer: "declined", until: null }] })).title).toBe("Отказ");
+  });
+});
+
+describe("what is not to be missed on the main screen", () => {
+  it("names the papers that are not bought, by reason", () => {
+    const paper = (figi: string, code: string) => ({ figi, name: figi, ticker: figi, code });
+    const skipped = [paper("A", "QUALIFIED_ONLY"), paper("B", "LOW_UPSIDE"), paper("C", "QUALIFIED_ONLY")];
+    expect(barred(overview({}, { skipped })).map(([why, list]) => [why, list.map((p) => p.figi)])).toEqual([
+      ["только для квалифицированных", ["A", "C"]], ["до цели канала меньше 20%", ["B"]],
+    ]);
+  });
+
+  it("tells about a debt on any account", () => {
+    expect(debt([account("Первый", 9000), account("Второй", -1434.2)])).toBe("Второй: −1\u00a0434\u00a0₽");
+    expect(debt([account("Первый", 0), account("Второй", -0.4)])).toBe("");
+  });
+
+  it("counts the profit of the sold papers too", () => {
+    const positions = [{ profit: 100, cost: 50, quantity: 20 }, { profit: -50, cost: 100, quantity: 10 }];
+    expect(profits(overview({ positions }))).toEqual({ total: 50, share: 0.025 }); // an older server
+    expect(profits(overview({ positions, closed_profit: 0.2 }))).toEqual({ total: 50.2, share: 0.025 });
+    expect(profits(overview({ positions, closed_profit: -500 }))).toEqual({ total: -450, note: "В портфеле +50\u00a0₽ (+2,50%), проданные −500\u00a0₽" });
+    expect(profits(overview({ closed_profit: -500 }))).toEqual({ total: -500, note: "В портфеле 0\u00a0₽, проданные −500\u00a0₽" });
   });
 });
 

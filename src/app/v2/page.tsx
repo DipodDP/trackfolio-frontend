@@ -9,7 +9,7 @@ import { Sputnik } from "@/v2/components/Sputnik";
 import type { Overview } from "@/v2/lib/api";
 import { useApp } from "@/v2/lib/app";
 import { useRemembered } from "@/v2/lib/store";
-import { postponed, pct, reading, reason, rub, trades, unread, verb, when } from "@/v2/lib/words";
+import { barred, debt, postponed, pct, reading, reason, rub, trades, unread, verb, when } from "@/v2/lib/words";
 
 /** Mission Control: the assistant on top, the middle as in the current version. */
 export default function MissionControl() {
@@ -37,17 +37,19 @@ function Unread({ data }: { data: Overview }) {
 
 /** The point of the whole app on one card: what to do, why, what it changes, one button. */
 function Mission({ data }: { data: Overview }) {
-  const set = useRemembered((s) => s.set), { plan, total } = data, later = postponed(data.answered);
+  const set = useRemembered((s) => s.set), { plan, total } = data, later = postponed(data.answered), owed = debt(data.accounts);
   if (!plan.trades.length) {
     const nothing = !data.channel && !plan.targets_total;
     return (
       <Card className="flex items-center gap-4">
         <Sputnik mood="rest" className="h-20 w-20" />
         <div>
-          <h2 className="text-xl">{nothing ? "Пока без рекомендаций" : later.length ? "На сегодня всё" : "Всё в порядке"}</h2>
+          <h2 className="text-xl">{owed ? "Счёт в минусе" : nothing ? "Пока без рекомендаций" : later.length ? "На сегодня всё" : "Всё в порядке"}</h2>
           <p className="num text-text-secondary">{nothing ? `${reading(data.channel_check)}. Цель бумаге можно задать и сейчас` : later.length ? `Отложенное предложу ${when(later[0].until!)}` : "Сделок нет"}</p>
           {lacking(data) && <p className="num text-sm text-text-secondary">{lacking(data)}</p>}
+          <Debt owed={owed} />
           <Skipped />
+          <Barred data={data} />
           <Unnamed data={data} />
           <Unread data={data} />
         </div>
@@ -60,8 +62,10 @@ function Mission({ data }: { data: Overview }) {
         <Sputnik mood="news" className="h-16 w-16 md:h-24 md:w-24" />
         <div><h2 className="text-xl leading-snug md:text-2xl">Хэй, портфель пора обновить</h2><p className="text-text-secondary">{trades(plan.trades.length)}</p></div>
       </div>
+      <Debt owed={owed} />
       <Trades data={data} />
       <Skipped className="mt-1" />
+      <Barred data={data} />
       <Unnamed data={data} />
       <Unread data={data} />
       <div className="sticky bottom-[calc(3.5rem+env(safe-area-inset-bottom))] -mx-4 -mb-4 flex flex-col gap-2 rounded-b-xl bg-card px-4 py-3 md:static md:m-0 md:mt-4 md:flex-row md:items-center md:justify-between md:p-0">
@@ -72,6 +76,13 @@ function Mission({ data }: { data: Overview }) {
   );
 }
 
+const Debt = ({ owed }: { owed: string }) => (owed ? <p className="num mt-1 text-sm font-semibold text-[var(--bad)]">{owed}. Пополни счёт: за долг брокер берёт плату</p> : null);
+
+const Names = ({ of }: { of: { figi: string | null; name: string }[] }) => of.map((p, i) => <span key={p.figi}>{i > 0 && ", "}<Link href={`/v2/instrument/${p.figi}`} className="font-bold text-coral hover:underline">{p.name}</Link></span>);
+
+/** Without it a paper of the channel that cannot be bought looks forgotten. */
+const Barred = ({ data }: { data: Overview }) => barred(data).map(([why, list]) => <p key={why} className="mt-3 text-sm text-text-secondary">Не покупаем, {why}: <Names of={list} /></p>);
+
 /** Ideas that the channel gives no share for are never traded by themselves: the share is the user's decision. */
 function Unnamed({ data: { channel, positions, plan } }: { data: Overview }) {
   const decided = new Set([...positions.filter((p) => p.target !== null), ...plan.trades, ...plan.skipped].map((p) => p.figi));
@@ -79,7 +90,7 @@ function Unnamed({ data: { channel, positions, plan } }: { data: Overview }) {
   if (!ideas.length) return null;
   return (
     <p className="mt-3 text-sm text-text-secondary">
-      В канале без доли, задай свою: {ideas.map((p, i) => <span key={p.figi}>{i > 0 && ", "}<Link href={`/v2/instrument/${p.figi}`} className="font-bold text-coral hover:underline">{p.name}</Link></span>)}
+      В канале без доли, задай свою: <Names of={ideas} />
     </p>
   );
 }

@@ -34,6 +34,21 @@ const SKIPPED: Record<SkipCode, string> = {
   LOW_UPSIDE: "до цели канала меньше 20%", QUALIFIED_ONLY: "только для квалифицированных", NOT_TRADED: "не торгуется через приложение", NO_PRICE: "нет цены",
 };
 
+/** The papers that the targets ask for and that are not bought, by reason. */
+export const barred = ({ plan }: Overview) =>
+  [...new Set(plan.skipped.map((s) => s.code))].map((code) => [SKIPPED[code], plan.skipped.filter((s) => s.code === code)] as const);
+
+export const accountName = (a: Pick<Account, "id" | "name">) => a.name || `Счёт ${a.id.slice(-4)}`;
+/** The accounts that owe money to the broker. */
+export const debt = (accounts: Account[]) => accounts.filter((a) => Math.round(a.cash) < 0).map((a) => `${accountName(a)}: ${rub(a.cash)}`).join(", ");
+
+/** The profit with that of the papers sold out. A share of the money invested says something about the present papers only. */
+export function profits({ positions, closed_profit: sold = 0 }: Overview): { total: number; share?: number; note?: string } {
+  const held = positions.reduce((s, p) => s + p.profit, 0), invested = positions.reduce((s, p) => s + p.cost * p.quantity, 0), share = invested ? held / invested : undefined;
+  if (!Math.round(sold)) return { total: held + sold, share };
+  return { total: held + sold, note: `В портфеле ${rub(held, true)}${share === undefined ? "" : ` (${pct(share, 2, true)})`}, проданные ${rub(sold, true)}` };
+}
+
 const UNREAD: Record<ChannelProblem, string> = {
   login: "Канал не читается: бот не принял логин", chat: "Канал не читается: бот его не видит",
   telegram: "Telegram не ответил, повторю через полчаса", model: "Новые сообщения не разобраны, повторю через полчаса",
