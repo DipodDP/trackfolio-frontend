@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import MockAdapter from "axios-mock-adapter";
 import apiClient from "@/lib/api-client";
 import { useAuthStore } from "@/store/authStore";
@@ -123,4 +123,25 @@ it("confirms the last trade above the next one", async () => {
   done = [...done, { figi: "G", made: null }]; // the next one was skipped: the news is old
   await open();
   expect(screen.queryByText(/Продано/)).toBeNull();
+});
+
+it("opens the posts of the channel behind the trade", async () => {
+  cleanup();
+  const posts = [
+    { id: 7, date: "2026-12-14T16:37:00Z", about: "Держат дальше", weight: 0.05, text: "Почта в портфеле 5%", link: "https://t.me/c/1/7" },
+    { id: 3, date: "2026-05-06T10:00:00Z", about: "Взяли впервые", weight: null, text: "Берём Почту", link: null },
+  ];
+  const positions = [{ figi: "F", name: "Почта", quantity: 20, weight: 0.02, target: 0.05 }];
+  api.onGet("/api-clients/3/overview").reply(200, { ...seen, positions, channel: { papers: [{ ...seen.channel!.papers[0], posts }] } });
+  await open();
+  fireEvent.click(screen.getByRole("button", { name: /Растёт.*Что писал канал/ }));
+  const sheet = within(await screen.findByRole("dialog"));
+  expect(sheet.getByText("После сделки").parentElement).toHaveTextContent("5% · 70 шт.");
+  const [last, first] = sheet.getAllByRole("group");
+  expect(last).toHaveTextContent("14 декабря 2026 · доля 5%");
+  expect(last).toHaveAttribute("open");
+  expect(within(last).getByRole("link", { name: "Открыть в Telegram" })).toHaveAttribute("href", "https://t.me/c/1/7");
+  expect(first).toHaveTextContent(/6 мая 2026Взяли впервые/);
+  expect(first).not.toHaveAttribute("open");
+  expect(within(first).queryByRole("link")).toBeNull();
 });

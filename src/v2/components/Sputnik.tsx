@@ -1,3 +1,5 @@
+import { Icon } from "./bits";
+
 /** The assistant. The mood is in the eyes and the antennas, and `label` says it in words. */
 const UP = ["M80 66 L26 30 M66 88 L10 72 M64 120 L10 134 M84 152 L44 188", [[26, 30], [10, 72], [10, 134], [44, 188]]] as const;
 const DOWN = ["M80 66 Q46 46 24 70 M66 88 Q34 82 13 110 M64 120 Q38 126 20 160 M84 152 Q70 174 50 188", [[24, 70], [13, 110], [20, 160], [50, 188]]] as const;
@@ -47,10 +49,13 @@ const Star = ({ x, y, s }: { x: number; y: number; s: number }) => (
   <path transform={`translate(${x} ${y}) scale(${s / 100})`} d="M50 0 61 35 98 35 68 57 79 91 50 70 21 91 32 57 2 35 39 35Z" />
 );
 
-/** What the assistant says. */
-export const Say = ({ mood, children }: { mood: Mood; children: React.ReactNode }) => (
+/** What the assistant says; a touch tells more. */
+export const Say = ({ mood, more, onClick, children }: { mood: Mood; more: string; onClick: () => void; children: React.ReactNode }) => (
   <div className="flex items-center gap-3">
     <Sputnik mood={mood} className="h-[92px] w-[92px]" />
-    <p className="min-w-0 flex-1 rounded-2xl rounded-bl-[4px] border border-border bg-card px-3.5 py-3 text-base leading-snug">{children}</p>
+    <button type="button" onClick={onClick} className="min-w-0 flex-1 rounded-2xl rounded-bl-[4px] border border-border bg-card px-3.5 py-3 text-left text-base leading-snug hover:border-coral">
+      {children}
+      <span className="mt-1.5 flex items-center gap-1 text-sm font-bold text-coral">{more}<Icon name="chevron_right" className="!text-lg" /></span>
+    </button>
   </div>
 );

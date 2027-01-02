@@ -7,6 +7,7 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import { Change, Icon, Loading, Panel, Title } from "@/v2/components/bits";
 import { EditTargetsDialog } from "@/v2/components/EditTargetsDialog";
 import { Skipped, usePrices } from "@/v2/components/Orders";
+import { Posts } from "@/v2/components/Posts";
 import { ProfitBreakdown } from "@/v2/components/ProfitBreakdown";
 import { TrendChart } from "@/v2/components/TrendChart";
 import { trouble } from "@/v2/lib/api";
@@ -44,6 +45,7 @@ export default function Instrument() {
             <Panel title="Канал" className="order-5">
               {said.comment && <p>{said.comment}</p>}
               <div className="mt-1"><Change title={said.status === "closed" ? "Идея" : "Доля в канале"} to={said.status === "closed" ? "закрыта" : said.weight === null ? "не названа" : share(said.weight)} /></div>
+              <Posts posts={said.posts} />
             </Panel>
           )}
         </div>
