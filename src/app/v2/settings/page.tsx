@@ -1,5 +1,5 @@
 "use client";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
@@ -45,19 +45,29 @@ function Row({ href, icon, title, note }: { href: string; icon: string; title: s
 const number = (form: HTMLFormElement, name: string) => String(new FormData(form).get(name) ?? "").trim();
 
 function Broker({ clients, current }: { clients?: ApiClient[]; current?: ApiClient }) {
-  const set = useRemembered((s) => s.set), [adding, setAdding] = useState(false), [paying, setPaying] = useState(false);
+  const set = useRemembered((s) => s.set), [adding, setAdding] = useState(false), [paying, setPaying] = useState(false), [leaving, setLeaving] = useState<ApiClient | null>(null);
+  const queries = useQueryClient();
   const add = useChange(async (body: { token: string; is_sandbox: boolean }) => (await apiClient.post<ApiClient>("/api-clients", { broker_type: "t_investments", ...body })).data);
   const pay = useChange((amount: string) => apiClient.post(`/api-clients/${current!.id}/sandbox/deposit`, { amount, currency: "rub" }));
+  const remove = useChange(async (id: number) => {
+    await apiClient.delete(`/api-clients/${id}`);
+    // At once, or the screens would show the error of the deleted connection until the list is read again
+    queries.setQueryData<ApiClient[]>(["v2", "clients"], (all) => all?.filter((c) => c.id !== id));
+    if (id === current?.id) set({ clientId: null, pick: null });
+  });
   if (!clients) return <Panel title="Брокер"><Skeleton className="h-24 w-full" /></Panel>;
   return (
     <Panel title="Брокер">
       {clients.length ? (
         <div role="radiogroup" aria-label="Подключение" className="-my-1 divide-y divide-border">
           {clients.map((c) => (
-            <label key={c.id} className="flex min-h-14 cursor-pointer items-center gap-3 py-2.5">
-              <input type="radio" name="client" checked={c.id === current?.id} onChange={() => set({ clientId: c.id, pick: null })} className="size-5 shrink-0 accent-[var(--color-coral)]" />
-              <span className="flex-1"><b className="block">{clientName(c, clients)}</b><span className="text-sm text-text-secondary">Т-Инвестиции, подключено {day(c.created_at, true)}{c.is_sandbox ? "" : ". Заявки из новой версии выключены"}</span></span>
-            </label>
+            <div key={c.id} className="flex items-center">
+              <label className="flex min-h-14 flex-1 cursor-pointer items-center gap-3 py-2.5">
+                <input type="radio" name="client" checked={c.id === current?.id} onChange={() => set({ clientId: c.id, pick: null })} className="size-5 shrink-0 accent-[var(--color-coral)]" />
+                <span className="flex-1"><b className="block">{clientName(c, clients)}</b><span className="text-sm text-text-secondary">Т-Инвестиции, подключено {day(c.created_at, true)}{c.is_sandbox ? "" : ". Заявки из новой версии выключены"}</span></span>
+              </label>
+              <button type="button" aria-label={`Удалить: ${clientName(c, clients)}`} onClick={() => { remove.reset(); setLeaving(c); }} className="-mr-2.5 flex size-11 shrink-0 items-center justify-center text-text-secondary hover:text-coral"><Icon name="delete" /></button>
+            </div>
           ))}
         </div>
       ) : <p className="text-text-secondary">Подключи Т-Инвестиции. Начни с песочницы: сделки там не настоящие.</p>}
@@ -75,6 +85,15 @@ function Broker({ clients, current }: { clients?: ApiClient[]; current?: ApiClie
             <Alert>{add.error && trouble(add.error, { 409: "Этот токен уже подключён", 422: "Это не токен Т-Инвестиций: он начинается с t." })}</Alert>
             <Button type="submit" isLoading={add.isPending} className="w-full">Подключить</Button>
           </form>
+        </Sheet>
+      )}
+      {leaving && (
+        <Sheet title="Удалить подключение?" about={`${clientName(leaving, clients)}, подключено ${day(leaving.created_at, true)}.\nБумаги и деньги у брокера останутся. Твои цели и ответы по сделкам в этом подключении пропадут.`} onClose={() => setLeaving(null)}>
+          <Alert>{remove.error && trouble(remove.error)}</Alert>
+          <div className="grid grid-cols-2 gap-2">
+            <button type="button" onClick={() => setLeaving(null)} className="btn-outline">Отмена</button>
+            <Button isLoading={remove.isPending} onClick={() => remove.mutate(leaving.id, { onSuccess: () => setLeaving(null) })}>Удалить</Button>
+          </div>
         </Sheet>
       )}
       {paying && (
