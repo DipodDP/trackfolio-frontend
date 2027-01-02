@@ -17,7 +17,9 @@ export const TITLES: Record<string, string> = {
 };
 const CURRENCY: Record<string, string> = { usd: "$", eur: "€", cny: "¥" };
 
-type Row = { key: string; at: string; title: string; note?: string; value?: string; figi?: string };
+type Row = { key: string; at: string; title: string; note?: string; value?: string; fee?: string; figi?: string };
+
+const money = (value: number, currency: string) => /^(rub|)$/i.test(currency) ? rub(value, true) : `${value.toLocaleString("ru-RU", { maximumFractionDigits: 2 })} ${CURRENCY[currency.toLowerCase()] ?? currency.toUpperCase()}`;
 
 /** Everything that happened to the account, day by day. A refusal can be taken back here. */
 export function History() {
@@ -30,7 +32,7 @@ export function History() {
     ...items.map((o) => ({
       key: o.id, at: o.at, title: `${TITLES[o.type] ?? "Другая операция"}${o.name ? `: ${o.name}` : ""}`,
       note: o.quantity ? `${o.quantity.toLocaleString("ru-RU")} шт.` : undefined,
-      value: /^(rub|)$/i.test(o.currency) ? rub(o.payment, true) : `${o.payment.toLocaleString("ru-RU", { maximumFractionDigits: 2 })} ${CURRENCY[o.currency.toLowerCase()] ?? o.currency.toUpperCase()}`,
+      value: money(o.payment, o.currency), fee: o.fee ? money(o.fee, o.currency) : undefined,
     })),
     ...(data?.answered ?? []).filter((a) => a.answer === "declined").map((a) => ({ key: `no ${a.figi}`, at: a.answered_at, title: a.name, figi: a.figi })),
   ].sort((a, b) => b.at.localeCompare(a.at));
@@ -44,9 +46,12 @@ export function History() {
           <h2 className="mb-2 text-sm text-text-secondary">{d}</h2>
           <ul className="divide-y divide-border rounded-xl border border-border bg-card px-4">
             {rows.filter((r) => day(r.at, true) === d).map((r) => (
-              <li key={r.key} className="flex min-h-14 items-center justify-between gap-3 py-2">
-                <span className="min-w-0"><b className="block text-[15px] leading-snug">{r.title}</b><span className="text-sm text-text-secondary">{time(r.at)}{r.note && ` · ${r.note}`}</span></span>
-                {r.figi ? <button type="button" disabled={back.isPending} onClick={() => back.mutate(r.figi!)} className="min-h-11 whitespace-nowrap text-sm font-bold text-coral hover:underline">Отказ. Вернуть</button> : <b className="whitespace-nowrap">{r.value}</b>}
+              <li key={r.key} className="py-2">
+                <div className="flex min-h-10 items-center justify-between gap-3">
+                  <span className="min-w-0"><b className="block text-[15px] leading-snug">{r.title}</b><span className="text-sm text-text-secondary">{time(r.at)}{r.note && ` · ${r.note}`}</span></span>
+                  {r.figi ? <button type="button" disabled={back.isPending} onClick={() => back.mutate(r.figi!)} className="min-h-11 whitespace-nowrap text-sm font-bold text-coral hover:underline">Отказ. Вернуть</button> : <b className="whitespace-nowrap">{r.value}</b>}
+                </div>
+                {r.fee && <p className="flex justify-between gap-3 text-sm text-text-secondary"><span>Комиссия</span><span className="whitespace-nowrap">{r.fee}</span></p>}
               </li>
             ))}
           </ul>

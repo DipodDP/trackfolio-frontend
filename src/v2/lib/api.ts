@@ -49,7 +49,7 @@ export interface Overview {
   channel_check?: ChannelCheck | null;
   answered: Answered[];
 }
-export interface HistoryItem { id: string; at: string; type: string; figi: string | null; name: string | null; quantity: number; payment: number; currency: string }
+export interface HistoryItem { id: string; at: string; type: string; figi: string | null; name: string | null; quantity: number; payment: number; /** Below zero. Older servers give it as an operation of its own. */ fee?: number; currency: string }
 export interface Prices { dates: string[]; prices: number[] }
 
 const V2 = (apiClient.defaults.baseURL ?? "").replace(/\/v1\/?$/, "/v2");
