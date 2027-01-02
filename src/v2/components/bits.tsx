@@ -41,7 +41,10 @@ export function Loading() {
     return (
       <div role="alert" className="rounded-xl border border-error bg-card p-5">
         <p>{trouble(error, { 404: "У брокера нет открытых счетов" })}</p>
-        <button type="button" onClick={() => refetch()} className="btn-outline mt-3">Попробовать ещё раз</button>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <button type="button" onClick={() => refetch()} className="btn-outline">Попробовать ещё раз</button>
+          <Link href="/v2/settings" className="btn-outline">Настройки</Link>
+        </div>
       </div>
     );
   return <div className="space-y-4" role="status" aria-label="Загрузка"><Skeleton className="h-10 w-48" /><Skeleton className="h-40 w-full" /><Skeleton className="h-64 w-full" /></div>;

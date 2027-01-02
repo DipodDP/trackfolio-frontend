@@ -1,12 +1,12 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import MockAdapter from "axios-mock-adapter";
 import apiClient from "@/lib/api-client";
 import { useAuthStore } from "@/store/authStore";
 import type { Overview } from "@/v2/lib/api";
 import { useApp } from "@/v2/lib/app";
 import { useRemembered } from "@/v2/lib/store";
-import { Orders } from "../Orders";
+import { type Answer, Orders } from "../Orders";
 
 jest.mock("next/navigation", () => ({ useRouter: () => ({ push: jest.fn() }) }));
 
@@ -23,12 +23,19 @@ const seen = {
 const api = new MockAdapter(apiClient), onAnswer = jest.fn();
 const sent = (method: "post" | "put") => api.history[method].map((r) => JSON.parse(r.data));
 
+let done: Answer[] = [];
 function Screen() {
   const { data } = useApp();
-  return data ? <Orders data={data} done={[]} onAnswer={onAnswer} onClose={jest.fn()} /> : null;
+  return data ? <Orders data={data} done={done} onAnswer={onAnswer} onClose={jest.fn()} /> : null;
 }
 
+const open = async () => {
+  render(<QueryClientProvider client={new QueryClient()}><Screen /></QueryClientProvider>);
+  await screen.findByRole("heading", { name: /Покупаю Почту на 5\s000\s₽\?/ });
+};
+
 beforeEach(async () => {
+  done = [];
   Object.defineProperty(globalThis.crypto, "randomUUID", { configurable: true, value: () => String(Math.random()) });
   window.scrollTo = jest.fn();
   api.reset();
@@ -37,8 +44,7 @@ beforeEach(async () => {
   useAuthStore.setState({ isAuthenticated: true });
   api.onGet("/api-clients").reply(200, { data: [{ id: 1, is_sandbox: false }, { id: 3, is_sandbox: true }] });
   api.onGet("/api-clients/3/overview").reply(200, seen);
-  render(<QueryClientProvider client={new QueryClient()}><Screen /></QueryClientProvider>);
-  await screen.findByRole("heading", { name: /Покупаю Почту на 5\s000\s₽\?/ });
+  await open();
 });
 
 it("asks about the sandbox first and buys on the account of the last trade", async () => {
@@ -83,4 +89,38 @@ it("skips and refuses only this trade", async () => {
   await waitFor(() => expect(onAnswer).toHaveBeenCalledTimes(2));
   const trades = [{ figi: "F", message_id: 7 }];
   expect(sent("put")).toEqual([{ answer: "later", until: expect.any(String), trades }, { answer: "declined", trades }]);
+});
+
+it("says that the price has gone, and starts a new order then", async () => {
+  api.onPost("/api-clients/3/trades").replyOnce(409, { code: "PRICE_MOVED" }).onPost("/api-clients/3/trades").reply(424, { code: "BROKER_TIMEOUT" });
+  const yes = () => fireEvent.click(screen.getByRole("button", { name: "Да, покупай" }));
+  for (const answer of ["Цена ушла больше чем на 1%, сделки не было. Попробуй позже", "Брокер не отвечает. Попробуй позже"]) {
+    yes();
+    await screen.findByText(answer);
+    await waitFor(() => expect(screen.getByRole("button", { name: "Да, покупай" })).toBeEnabled());
+  }
+  yes();
+  await waitFor(() => expect(sent("post")).toHaveLength(3));
+  const keys = sent("post").map((r) => r.idempotency_key);
+  expect(keys[1]).not.toBe(keys[0]); // that order is over
+  expect(keys[2]).toBe(keys[1]); // this one may have been placed
+});
+
+it("keeps some money for a worse price", async () => {
+  cleanup();
+  const tight = [{ id: "a", name: "Первый", cash: 5_020, holdings: {} }];
+  api.onGet("/api-clients/3/overview").reply(200, { ...seen, accounts: tight, plan: { ...seen.plan, reserve: 0.01303 } });
+  render(<QueryClientProvider client={new QueryClient()}><Screen /></QueryClientProvider>);
+  await screen.findByRole("heading", { name: /Покупаю Почту на 4\s000\s₽\?/ });
+});
+
+it("confirms the last trade above the next one", async () => {
+  cleanup();
+  done = [{ figi: "S", made: { name: "Сбербанк", side: "sell", amount: 110_435, filled: true } }];
+  await open();
+  expect(screen.getByRole("status")).toHaveTextContent(/Продано: Сбербанк\s*110\s435\s₽/);
+  cleanup();
+  done = [...done, { figi: "G", made: null }]; // the next one was skipped: the news is old
+  await open();
+  expect(screen.queryByText(/Продано/)).toBeNull();
 });

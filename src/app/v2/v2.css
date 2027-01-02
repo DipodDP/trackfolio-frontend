@@ -19,6 +19,7 @@
 .v2 h1:focus-visible { outline: none !important; box-shadow: none !important; } /* focused only so that a screen reader says the question */
 .v2 .blink { animation: v2-blink 1.6s ease-in-out infinite; }
 @keyframes v2-blink { 50% { opacity: .35; } }
+.v2 .skeleton { background-color: var(--border); } /* the colour of the current version is not valid, and nothing is seen */
 .v2 .num { font-variant-numeric: tabular-nums; }
 .v2 .btn-primary { color: #fff; }
 .v2 :is(.btn-primary, .btn-outline) { letter-spacing: 0; text-transform: none; min-height: 44px; }
@@ -26,4 +27,4 @@
 .v2 details > summary::-webkit-details-marker { display: none; }
 .v2 details[open] > summary .turn { transform: rotate(180deg); }
 .v2 [role="dialog"][data-state] { max-height: 92dvh; overflow-y: auto; width: calc(100% - 1rem); }
-@media (prefers-reduced-motion: reduce) { .v2 :is(*, ::before, ::after) { animation-duration: 1ms !important; transition-duration: 1ms !important; } }
+@media (prefers-reduced-motion: reduce) { .v2 :is(*, ::before, ::after) { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; } }

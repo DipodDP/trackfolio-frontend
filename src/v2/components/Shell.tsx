@@ -18,7 +18,8 @@ import { Icon } from "./bits";
 
 const NAV: [title: string, icon: string, href: string][] = [["Центр управления", "rocket_launch", "/v2"], ["Портфель", "pie_chart", "/v2/portfolio"], ["Настройки", "settings", "/v2/settings"]];
 const never = () => () => {};
-export const clientName = (c: Pick<ApiClient, "is_sandbox">) => (c.is_sandbox ? "Песочница" : "Реальный счёт");
+/** With a number when there are several of the kind in `all`. */
+export const clientName = (c: ApiClient, all: ApiClient[] = []) => `${c.is_sandbox ? "Песочница" : "Реальный счёт"}${all.filter((x) => x.is_sandbox === c.is_sandbox).length > 1 ? ` №${c.id}` : ""}`;
 
 /** The frame around every screen of the new version. `look` goes to <html>: dialogs are drawn outside of this tree. */
 export function Shell({ children, look }: { children: React.ReactNode; look: string }) {
@@ -82,7 +83,7 @@ function Connection() {
       <DropdownMenuContent align="end" collisionPadding={12} className="w-64">
         {!!clients?.length && <><DropdownMenuLabel>Подключения</DropdownMenuLabel>
           {clients.map((c) => (
-            <DropdownMenuItem key={c.id} className="min-h-11 justify-between" onSelect={() => set({ clientId: c.id, pick: null })}>{clientName(c)}{clients.filter((x) => x.is_sandbox === c.is_sandbox).length > 1 && ` №${c.id}`}{c.id === client?.id && <Icon name="check" className="!text-lg" />}</DropdownMenuItem>
+            <DropdownMenuItem key={c.id} className="min-h-11 justify-between" onSelect={() => set({ clientId: c.id, pick: null })}>{clientName(c, clients)}{c.id === client?.id && <Icon name="check" className="!text-lg" />}</DropdownMenuItem>
           ))}
           <DropdownMenuSeparator /></>}
         <DropdownMenuItem className="min-h-11" onSelect={() => router.push("/dashboard")}>Текущая версия</DropdownMenuItem>

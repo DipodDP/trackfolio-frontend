@@ -13,7 +13,7 @@ import { clientName } from "@/v2/components/Shell";
 import { trouble, v1 } from "@/v2/lib/api";
 import { useApp, useChange, useClients } from "@/v2/lib/app";
 import { useRemembered } from "@/v2/lib/store";
-import { day, papers, reading, rub, unread, when } from "@/v2/lib/words";
+import { accountName, day, papers, reading, rub, unread, when } from "@/v2/lib/words";
 
 /** What the app works with: the broker, the accounts, the channel. Everything else is set where it is shown. */
 export default function SettingsPage() {
@@ -56,7 +56,7 @@ function Broker({ clients, current }: { clients?: ApiClient[]; current?: ApiClie
           {clients.map((c) => (
             <label key={c.id} className="flex min-h-14 cursor-pointer items-center gap-3 py-2.5">
               <input type="radio" name="client" checked={c.id === current?.id} onChange={() => set({ clientId: c.id, pick: null })} className="size-5 shrink-0 accent-[var(--color-coral)]" />
-              <span className="flex-1"><b className="block">{clientName(c)}</b><span className="text-sm text-text-secondary">Т-Инвестиции, подключено {day(c.created_at, true)}{c.is_sandbox ? "" : ". Заявки из новой версии выключены"}</span></span>
+              <span className="flex-1"><b className="block">{clientName(c, clients)}</b><span className="text-sm text-text-secondary">Т-Инвестиции, подключено {day(c.created_at, true)}{c.is_sandbox ? "" : ". Заявки из новой версии выключены"}</span></span>
             </label>
           ))}
         </div>
@@ -91,8 +91,9 @@ function Broker({ clients, current }: { clients?: ApiClient[]; current?: ApiClie
 }
 
 function Accounts({ client }: { client: ApiClient }) {
-  const chosen = useRemembered((s) => s.accounts[client.id]) ?? [], setAccounts = useRemembered((s) => s.setAccounts), { data } = useApp();
-  const { data: all, error } = useQuery({ queryKey: ["v2", "accounts", client.id], queryFn: async () => (await v1<BrokerAccountsResponse>(`/api-clients/${client.id}/accounts`)).accounts.filter((a) => a.is_active) });
+  const chosen = useRemembered((s) => s.accounts[client.id]) ?? [], setAccounts = useRemembered((s) => s.setAccounts), { data, error: refused } = useApp();
+  const { data: all, error: noAccounts } = useQuery({ queryKey: ["v2", "accounts", client.id], queryFn: async () => (await v1<BrokerAccountsResponse>(`/api-clients/${client.id}/accounts`)).accounts.filter((a) => a.is_active) });
+  const error = all ? null : (refused ?? noAccounts); // v2 says what the broker has answered, the answer of v1 does not reach the browser
   const on = (id: string) => !chosen.length || chosen.includes(id);
   const toggle = (id: string) => {
     const next = all!.map((a) => a.id).filter((x) => (x === id ? !on(x) : on(x)));
@@ -105,7 +106,7 @@ function Accounts({ client }: { client: ApiClient }) {
       <ul className="num -my-1 divide-y divide-border">
         {all?.map((a) => {
           const cash = data?.accounts.find((x) => x.id === a.id)?.cash;
-          return <li key={a.id}><label className="flex min-h-14 cursor-pointer items-center gap-3 py-2.5"><Checkbox checked={on(a.id)} disabled={on(a.id) && (chosen.length || all.length) === 1} onCheckedChange={() => toggle(a.id)} className="h-6 w-6 border-text-secondary" /><span className="flex-1"><b className="block">{a.name || `Счёт ${a.id.slice(-4)}`}</b>{cash !== undefined && <span className="text-sm text-text-secondary">свободно {rub(cash)}</span>}</span></label></li>;
+          return <li key={a.id}><label className="flex min-h-14 cursor-pointer items-center gap-3 py-2.5"><Checkbox checked={on(a.id)} disabled={on(a.id) && (chosen.length || all.length) === 1} onCheckedChange={() => toggle(a.id)} className="h-6 w-6 border-text-secondary" /><span className="flex-1"><b className="block">{accountName(a)}</b>{cash !== undefined && <span className="text-sm text-text-secondary">свободно {rub(cash)}</span>}</span></label></li>;
         })}
         {all?.length === 0 && <li className="py-2 text-text-secondary">Открытых счетов нет</li>}
       </ul>
@@ -115,11 +116,11 @@ function Accounts({ client }: { client: ApiClient }) {
 
 /** The server reads the channel itself, here one can see that it does. */
 function Channel() {
-  const { data } = useApp();
+  const { data, error, client } = useApp();
   const channel = data?.channel, check = data?.channel_check, open = channel?.papers.filter((p) => p.status === "open").length ?? 0;
   return (
     <Panel title="Канал">
-      <p className="num" role="status">{channel ? `${papers(open)} в портфеле канала. ${check && !unread(check) ? `Проверено ${when(check.checked_at)}` : `Обновлено ${when(channel.updated_at)}`}` : reading(check)}</p>
+      {!data && client ? (error ? <p className="text-text-secondary">Не загрузилось</p> : <Skeleton className="h-6 w-full" />) : <p className="num" role="status">{channel ? `${papers(open)} в портфеле канала. ${check && !unread(check) ? `Проверено ${when(check.checked_at)}` : `Обновлено ${when(channel.updated_at)}`}` : reading(check)}</p>}
       {unread(check) && <p className="num mt-1 text-text-secondary">{unread(check)}</p>}
     </Panel>
   );

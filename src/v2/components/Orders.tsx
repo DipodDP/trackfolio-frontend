@@ -6,7 +6,7 @@ import { type Overview, type Prices, type Trade, trouble, v2 } from "@/v2/lib/ap
 import { useQuery } from "@tanstack/react-query";
 import { useApp, useChange } from "@/v2/lib/app";
 import { useRemembered } from "@/v2/lib/store";
-import { day, deals, firstAccount, isBond, onAccount, opening, pct, postponed, price, question, reason, rub, trades, when } from "@/v2/lib/words";
+import { accountName, day, deals, firstAccount, isBond, onAccount, opening, pct, postponed, price, question, reason, rub, trades, when } from "@/v2/lib/words";
 import { Alert, Icon } from "./bits";
 import { EditTargetsDialog } from "./EditTargetsDialog";
 import { Sheet } from "./Sheet";
@@ -23,27 +23,27 @@ export function Orders({ data, done, onAnswer, onClose }: { data: Overview; done
   const passed = done.filter((d) => d.made || !plan.trades.some((x) => x.figi === d.figi)).length; // a skipped trade that came back is not passed any more
   if (!a) return <Ran data={data} done={done} onClose={onClose} />;
   const answered = (made: Answer["made"]) => { set({ pick: null }); onAnswer({ figi: a.figi, made }); window.scrollTo({ top: 0 }); };
-  return <Order key={`${a.figi} ${a.side}`} data={data} a={a} passed={passed} count={passed + plan.trades.length} onAnswer={answered} />;
+  return <Order key={`${a.figi} ${a.side}`} data={data} a={a} passed={passed} count={passed + plan.trades.length} just={done.at(-1)?.made} onAnswer={answered} />;
 }
 
-function Order({ data, a, passed, count, onAnswer }: { data: Overview; a: Trade; passed: number; count: number; onAnswer: (made: Answer["made"]) => void }) {
-  const { client, accounts: counted } = useApp(), { plan, accounts, total } = data;
+function Order({ data, a, passed, count, just, onAnswer }: { data: Overview; a: Trade; passed: number; count: number; just?: Answer["made"]; onAnswer: (made: Answer["made"]) => void }) {
+  const { client, accounts: counted } = useApp(), { plan, accounts, total } = data, reserve = plan.reserve ?? plan.fee;
   const last = useRemembered((s) => (client ? s.lastAccount[client.id] : undefined)), remember = useRemembered((s) => s.setLastAccount);
   const [sheet, setSheet] = useState<"why" | "later" | "share" | null>(null);
   const [chosen, setChosen] = useState<string | null>(null);
   const [key, setKey] = useState(() => crypto.randomUUID());
-  const account = accounts.find((x) => x.id === chosen) ?? firstAccount(a, accounts, last, plan.fee), { lots, amount } = account ? onAccount(a, account, plan.fee) : { lots: 0, amount: 0 };
+  const account = accounts.find((x) => x.id === chosen) ?? firstAccount(a, accounts, last, reserve), { lots, amount } = account ? onAccount(a, account, reserve) : { lots: 0, amount: 0 };
 
   const trade = useChange(() => v2<Placed>(client!.id, "POST", "/trades", { data: { figi: a.figi, side: a.side, lots, price: a.price, account_id: account!.id, account_ids: counted, idempotency_key: key } }));
   const answer = useChange((body: { answer: "later" | "declined"; until?: string; trades: { figi: string; message_id: number | null }[] }) => v2(client!.id, "PUT", "/trade-answers", { data: body }));
   const busy = trade.isPending || answer.isPending, off = data.trading === "off";
   const one = [{ figi: a.figi, message_id: a.message_id }], next = opening(1);
-  const problem = trade.error ? trouble(trade.error, { 400: "Биржа закрыта или бумага сейчас не торгуется", 403: "Реальные заявки выключены", 409: "План изменился. Проверь сделку ещё раз" }) : answer.error ? trouble(answer.error) : undefined;
+  const problem = trade.error ? trouble(trade.error, { 400: "Биржа закрыта или бумага сейчас не торгуется", 403: "Реальные заявки выключены", 409: "План изменился. Проверь сделку ещё раз", PRICE_MOVED: "Цена ушла больше чем на 1%, сделки не было. Попробуй позже" }) : answer.error ? trouble(answer.error) : undefined;
 
   const yes = () => trade.mutate(undefined, {
     onSuccess: (r) => { remember(client!.id, account!.id); onAnswer({ name: a.name, side: a.side, amount: r.lots ? r.amount : amount, filled: r.lots >= lots }); },
     // Without an answer the order may have been placed, and the same key keeps it single. A refused one is over
-    onError: (e) => { const status = (e as { response?: { status?: number } }).response?.status; if (status && status < 500) setKey(crypto.randomUUID()); },
+    onError: (e) => { const status = (e as { response?: { status?: number } }).response?.status; if (status && status < 500 && status !== 424) setKey(crypto.randomUUID()); },
   });
   const why = reason(a, data);
   return (
@@ -61,6 +61,7 @@ function Order({ data, a, passed, count, onAnswer }: { data: Overview; a: Trade;
           <div role="progressbar" aria-label="Пройдено сделок" aria-valuemin={0} aria-valuemax={count} aria-valuenow={passed} className="mt-2 h-3 overflow-hidden rounded-full border border-border"><div className="h-full rounded-full bg-coral transition-[width] duration-300" style={{ width: `${((passed + 1) / count) * 100}%` }} /></div>
         </div>
       )}
+      {just && <div role="status" className="num rounded-xl border border-border bg-card px-4 text-[15px]"><Made m={just} /></div>}
       <Skipped className="!-mb-1 !mt-1" />
       <Say mood={a.cause === "channel" ? "news" : "calm"}><span className="line-clamp-4">{why.text}</span><span className="num mt-0.5 block text-sm text-text-secondary">{why.note}</span></Say>
       <Ask>{question(a, amount || a.amount)}</Ask>
@@ -68,11 +69,11 @@ function Order({ data, a, passed, count, onAnswer }: { data: Overview; a: Trade;
         <legend className="mb-1.5 text-sm text-text-secondary">{a.side === "buy" ? "На какой счёт" : "С какого счёта"}</legend>
         <div className="num divide-y divide-border rounded-xl border border-border bg-card">
           {accounts.filter((x) => a.side === "buy" || x.holdings[a.figi] || x.id === account?.id).map((x) => {
-            const room = onAccount(a, x, plan.fee);
+            const room = onAccount(a, x, reserve);
             return (
               <label key={x.id} className="flex min-h-14 cursor-pointer items-center gap-3 px-4 py-2 text-[15px] leading-snug">
                 <input type="radio" name="account" checked={x.id === account?.id} disabled={busy} onChange={() => { setChosen(x.id); setKey(crypto.randomUUID()); trade.reset(); }} className="size-5 shrink-0 accent-[var(--color-coral)]" />
-                <span className="min-w-0 flex-1"><b className="block">{x.name || `Счёт ${x.id.slice(-4)}`}</b>
+                <span className="min-w-0 flex-1"><b className="block">{accountName(x)}</b>
                   <span className="text-sm text-text-secondary">{a.side === "buy" ? `свободно ${rub(x.cash)}` : `${(x.holdings[a.figi] ?? 0).toLocaleString("ru-RU")} шт.`}{room.lots > 0 && room.lots < a.lots && `, хватит на ${rub(room.amount)} из ${rub(a.amount)}`}</span></span>
               </label>
             );
@@ -134,6 +135,13 @@ export function Skipped({ className = "", only }: { className?: string; only?: s
 /** What the money does not cover: never bought by itself, only proposed again. */
 export const lacking = ({ plan, total }: Overview) => (plan.short > 0.01 * total ? `Не хватает ${rub(plan.short)}. Предложу снова, когда будут деньги.` : "");
 
+const Made = ({ m }: { m: NonNullable<Answer["made"]> }) => (
+  <p className="flex items-center gap-3 py-3">
+    <Icon name={m.filled ? "check" : "schedule"} className={m.filled ? "text-[var(--good)]" : "text-[var(--warn)]"} />
+    <span className="min-w-0 flex-1 font-semibold">{m.filled ? (m.side === "buy" ? "Куплено" : "Продано") : "Заявка отправлена"}: {m.name}</span><b className="whitespace-nowrap">{rub(m.amount)}</b>
+  </p>
+);
+
 /** The trades of this visit, once there is nothing left to ask. */
 function Ran({ data, done, onClose }: { data: Overview; done: Answer[]; onClose: () => void }) {
   const made = done.flatMap((d) => d.made ?? []), later = postponed(data.answered);
@@ -145,12 +153,7 @@ function Ran({ data, done, onClose }: { data: Overview; done: Answer[]; onClose:
         <p className="num mt-1 text-text-secondary">Потеря в кризис теперь {rub(-data.plan.crisis.now * data.total)}. {lacking(data)}{later[0] ? ` Отложено до ${when(later[0].until!)}: ${trades(later.length)}.` : ""}</p>
       </div>
       <ul className="num divide-y divide-border rounded-xl border border-border bg-card px-4">
-        {made.map((m, i) => (
-          <li key={i} className="flex items-center gap-3 py-3">
-            <Icon name={m.filled ? "check" : "schedule"} className={m.filled ? "text-[var(--good)]" : "text-[var(--warn)]"} />
-            <span className="min-w-0 flex-1 font-semibold">{m.filled ? (m.side === "buy" ? "Куплено" : "Продано") : "Заявка отправлена"}: {m.name}</span><b className="whitespace-nowrap">{rub(m.amount)}</b>
-          </li>
-        ))}
+        {made.map((m, i) => <li key={i}><Made m={m} /></li>)}
       </ul>
     </Screen>
   );

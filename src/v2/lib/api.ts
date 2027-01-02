@@ -32,8 +32,12 @@ export type ChannelProblem = "login" | "chat" | "telegram" | "model";
 export interface ChannelCheck { checked_at: string; problem: ChannelProblem | null; history_read_to?: string | null }
 export interface Overview {
   trading: "sandbox" | "off"; accounts: Account[]; total: number; cash: number; positions: Position[]; structure: Structure;
+  /** Profit of the papers sold out, apart from that of `positions`. Older servers leave it out. */
+  closed_profit?: number;
   plan: {
     trades: Trade[]; skipped: { figi: string; ticker: string; name: string; code: SkipCode }[]; wanted: Record<string, number>;
+    /** What a purchase may cost on top of its amount: a worse price and the fee. Older servers leave it out. */
+    reserve?: number;
     short: number; targets_total: number; fee: number; crisis: { now: number; after: number }; shock: { now: number; after: number };
   };
   channel: { updated_at: string; last_message_id: number | null; notes: string; papers: ChannelPaper[] } | null;
@@ -58,12 +62,17 @@ export async function v1<T>(url: string): Promise<T> {
   return (await apiClient.get<T>(url, { params: { _: Date.now() } })).data;
 }
 
-/** What went wrong, in words that say what to do. `own` covers the statuses that mean something special for this request. */
-export function trouble(error: unknown, own: Partial<Record<number, string>> = {}): string {
-  const status = isAxiosError(error) ? error.response?.status : undefined;
+/** The server's own name of the error, more exact than the status. */
+export const codeOf = (error: unknown): string | undefined => (isAxiosError(error) ? error.response?.data?.code : undefined);
+
+/** What went wrong, in words that say what to do. `own` covers the codes and statuses that mean something special for this request. */
+export function trouble(error: unknown, own: Partial<Record<number | string, string>> = {}): string {
+  const status = isAxiosError(error) ? error.response?.status : undefined, code = codeOf(error);
   if (status === undefined) return "Нет связи с сервером. Попробуй ещё раз";
-  if (own[status]) return own[status];
-  if (status === 502 || status === 504) return "Брокер не отвечает. Попробуй позже";
+  const special = (code && own[code]) || own[status];
+  if (special) return special;
+  if (code === "BROKER_TOKEN_REJECTED") return "Брокер не принял токен. Выбери другое подключение или добавь новый токен в настройках";
+  if (status === 424 || status === 502 || status === 504) return "Брокер не отвечает. Попробуй позже";
   if (status === 429) return "Слишком много запросов. Подожди минуту";
   const trace = (error as { response?: { data?: { trace_id?: string } } }).response?.data?.trace_id;
   return `Не получилось${trace ? `, код для поиска ${trace}` : ""}`;
